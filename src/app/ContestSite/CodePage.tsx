@@ -98,6 +98,79 @@ interface TeamRLCodeData {
   created_at: string;
   url: string;
 }
+
+const SubmissionWindow: React.FC<{
+  title: string;
+  mode: string;
+  defaultExpanded: boolean;
+  collapsedMessage?: string;
+  children: React.ReactNode;
+}> = ({ title, mode, defaultExpanded, collapsedMessage, children }) => {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  const isDark = mode === "dark";
+  const borderColor = isDark ? "#424242" : "#d9d9d9";
+  const headerBackground = isDark ? "#1f1f1f" : "#fafafa";
+
+  useEffect(() => {
+    setExpanded(defaultExpanded);
+  }, [defaultExpanded]);
+
+  return (
+    <div>
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => setExpanded((value) => !value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            setExpanded((value) => !value);
+          }
+        }}
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          padding: "10px 20px",
+          backgroundColor: headerBackground,
+          border: `1px solid ${borderColor}`,
+          borderRadius: "4px",
+          cursor: "pointer",
+          marginBottom: expanded ? "0" : "20px",
+        }}
+      >
+        <Typography.Text strong style={{ fontSize: "24px" }}>
+          {title}
+        </Typography.Text>
+        <Space>
+          {!expanded && collapsedMessage && (
+            <Typography.Text type="warning">{collapsedMessage}</Typography.Text>
+          )}
+          <Typography.Text type="secondary">
+            {expanded ? "收起" : "展开"}
+          </Typography.Text>
+        </Space>
+      </div>
+      {expanded && (
+        <div
+          style={{
+            padding: "20px",
+            border: `1px solid ${borderColor}`,
+            borderTop: "none",
+            borderBottomLeftRadius: "4px",
+            borderBottomRightRadius: "4px",
+            marginBottom: "20px",
+          }}
+        >
+          <Space direction="vertical" style={{ width: "100%" }}>
+            {children}
+          </Space>
+        </div>
+      )}
+    </div>
+  );
+};
+
 /* ---------------- 不随渲染刷新的常量和组件 ---------------- */
 const { Dragger } = Upload;
 type ColumnsType<T> = TableProps<T>["columns"];
@@ -1095,96 +1168,104 @@ const CodePage: React.FC<ContestProps> = ({ mode, user }) => {
               span={20}
               style={{ display: "flex", flexDirection: "column", gap: "10px" }}
             >
-              <Typography.Title level={2}>
-                {isRlContest ? "代码及权重上传窗口" : "初审代码提交"}
-              </Typography.Title>
-              <Typography.Text
-                type={isBeforeCodeDeadline ? "secondary" : "danger"}
-              >
-                代码提交截止时间：{formattedCodeDeadline}
-              </Typography.Text>
-              {isRlContest ? (
-                <Table<TeamRLCodeData>
-                  rowKey="submit_id"
-                  loading={loadingRLCodeSubmissions}
-                  dataSource={teamRLCodeSubmissions}
-                  pagination={false}
-                  locale={{ emptyText: "暂无提交的代码及权重" }}
-                  columns={[
-                    {
-                      title: "提交时间",
-                      dataIndex: "created_at",
-                      width: "25%",
-                      render: (createdAt: string) =>
-                        new Date(createdAt).toLocaleString("zh-CN", {
-                          hour12: false,
-                        }),
-                    },
-                    {
-                      title: "代码及权重链接",
-                      dataIndex: "url",
-                      render: (codeUrl: string) => (
-                        <a
-                          href={codeUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {codeUrl}
-                        </a>
-                      ),
-                    },
-                  ]}
-                />
-              ) : loadingLatestCode ? (
-                <p>加载中...</p>
-              ) : latestSoftwareCode ? (
-                <div
-                  style={{
-                    border: "1px solid #d9d9d9",
-                    borderRadius: "4px",
-                    padding: "16px",
-                    backgroundColor: "#transparent",
-                  }}
-                >
-                  <p>
-                    <strong>代码链接：</strong>{" "}
-                    <a
-                      href={latestSoftwareCode.URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {latestSoftwareCode.URL}
-                    </a>
-                  </p>
-                  <p>
-                    <strong>最后更新时间：</strong>{" "}
-                    {new Date(latestSoftwareCode.updated_at).toLocaleString(
-                      "zh-CN",
-                    )}
-                  </p>
-                </div>
-              ) : (
-                <p style={{ color: "#999" }}>暂无提交的代码</p>
-              )}
-              <Input.TextArea
-                placeholder={
-                  isRlContest
-                    ? "请在此提交代码及权重的云盘或仓库链接~"
-                    : "请在此提交云盘或仓库链接~"
+              <SubmissionWindow
+                title={isRlContest ? "代码及权重上传窗口" : "初审代码提交"}
+                mode={mode}
+                defaultExpanded={canSubmitCode}
+                collapsedMessage={
+                  canSubmitCode ? undefined : "不在提交代码时间范围内"
                 }
-                value={sf_code}
-                onChange={handleInputChange}
-                style={{ marginBottom: "10px" }}
-                rows={4}
-              />
-              <Button
-                type="primary"
-                disabled={!canSubmitCode}
-                onClick={isRlContest ? handleRLCodeChange : handleSfCodeChange}
-                style={{ alignSelf: "flex-end" }}
               >
-                提交
-              </Button>
+                <Typography.Text
+                  type={isBeforeCodeDeadline ? "secondary" : "danger"}
+                >
+                  代码提交截止时间：{formattedCodeDeadline}
+                </Typography.Text>
+                {isRlContest ? (
+                  <Table<TeamRLCodeData>
+                    rowKey="submit_id"
+                    loading={loadingRLCodeSubmissions}
+                    dataSource={teamRLCodeSubmissions}
+                    pagination={false}
+                    locale={{ emptyText: "暂无提交的代码及权重" }}
+                    columns={[
+                      {
+                        title: "提交时间",
+                        dataIndex: "created_at",
+                        width: "25%",
+                        render: (createdAt: string) =>
+                          new Date(createdAt).toLocaleString("zh-CN", {
+                            hour12: false,
+                          }),
+                      },
+                      {
+                        title: "代码及权重链接",
+                        dataIndex: "url",
+                        render: (codeUrl: string) => (
+                          <a
+                            href={codeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {codeUrl}
+                          </a>
+                        ),
+                      },
+                    ]}
+                  />
+                ) : loadingLatestCode ? (
+                  <p>加载中...</p>
+                ) : latestSoftwareCode ? (
+                  <div
+                    style={{
+                      border: "1px solid #d9d9d9",
+                      borderRadius: "4px",
+                      padding: "16px",
+                      backgroundColor: "#transparent",
+                    }}
+                  >
+                    <p>
+                      <strong>代码链接：</strong>{" "}
+                      <a
+                        href={latestSoftwareCode.URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {latestSoftwareCode.URL}
+                      </a>
+                    </p>
+                    <p>
+                      <strong>最后更新时间：</strong>{" "}
+                      {new Date(latestSoftwareCode.updated_at).toLocaleString(
+                        "zh-CN",
+                      )}
+                    </p>
+                  </div>
+                ) : (
+                  <p style={{ color: "#999" }}>暂无提交的代码</p>
+                )}
+                <Input.TextArea
+                  placeholder={
+                    isRlContest
+                      ? "请在此提交代码及权重的云盘或仓库链接~"
+                      : "请在此提交云盘或仓库链接~"
+                  }
+                  value={sf_code}
+                  onChange={handleInputChange}
+                  style={{ marginBottom: "10px" }}
+                  rows={4}
+                />
+                <Button
+                  type="primary"
+                  disabled={!canSubmitCode}
+                  onClick={
+                    isRlContest ? handleRLCodeChange : handleSfCodeChange
+                  }
+                  style={{ alignSelf: "flex-end" }}
+                >
+                  提交
+                </Button>
+              </SubmissionWindow>
               {isSoftwareContest && (
                 <div
                   style={{
@@ -1196,58 +1277,66 @@ const CodePage: React.FC<ContestProps> = ({ mode, user }) => {
                     paddingTop: "20px",
                   }}
                 >
-                  <Typography.Title level={2}>终审代码提交</Typography.Title>
-                  <Typography.Text
-                    type={isBeforeFinalDeadline ? "secondary" : "danger"}
+                  <SubmissionWindow
+                    title="终审代码提交"
+                    mode={mode}
+                    defaultExpanded={canSubmitFinal}
+                    collapsedMessage={
+                      canSubmitFinal ? undefined : "不在提交代码时间范围内"
+                    }
                   >
-                    终审代码提交截止时间：{formattedFinalDeadline}
-                  </Typography.Text>
-                  {loadingLatestFinalCode ? (
-                    <p>加载中...</p>
-                  ) : latestFinalSoftwareCode ? (
-                    <div
-                      style={{
-                        border: "1px solid #d9d9d9",
-                        borderRadius: "4px",
-                        padding: "16px",
-                        backgroundColor: "transparent",
-                      }}
+                    <Typography.Text
+                      type={isBeforeFinalDeadline ? "secondary" : "danger"}
                     >
-                      <p>
-                        <strong>代码链接：</strong>{" "}
-                        <a
-                          href={latestFinalSoftwareCode.URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {latestFinalSoftwareCode.URL}
-                        </a>
-                      </p>
-                      <p>
-                        <strong>最后更新时间：</strong>{" "}
-                        {new Date(
-                          latestFinalSoftwareCode.updated_at,
-                        ).toLocaleString("zh-CN")}
-                      </p>
-                    </div>
-                  ) : (
-                    <p style={{ color: "#999" }}>暂无提交的终审代码</p>
-                  )}
-                  <Input.TextArea
-                    placeholder="请在此提交终审代码云盘或仓库链接~"
-                    value={finalCodeUrl}
-                    onChange={handleFinalInputChange}
-                    style={{ marginBottom: "10px" }}
-                    rows={4}
-                  />
-                  <Button
-                    type="primary"
-                    disabled={!canSubmitFinal}
-                    onClick={handleFinalCodeChange}
-                    style={{ alignSelf: "flex-end" }}
-                  >
-                    提交
-                  </Button>
+                      终审代码提交截止时间：{formattedFinalDeadline}
+                    </Typography.Text>
+                    {loadingLatestFinalCode ? (
+                      <p>加载中...</p>
+                    ) : latestFinalSoftwareCode ? (
+                      <div
+                        style={{
+                          border: "1px solid #d9d9d9",
+                          borderRadius: "4px",
+                          padding: "16px",
+                          backgroundColor: "transparent",
+                        }}
+                      >
+                        <p>
+                          <strong>代码链接：</strong>{" "}
+                          <a
+                            href={latestFinalSoftwareCode.URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {latestFinalSoftwareCode.URL}
+                          </a>
+                        </p>
+                        <p>
+                          <strong>最后更新时间：</strong>{" "}
+                          {new Date(
+                            latestFinalSoftwareCode.updated_at,
+                          ).toLocaleString("zh-CN")}
+                        </p>
+                      </div>
+                    ) : (
+                      <p style={{ color: "#999" }}>暂无提交的终审代码</p>
+                    )}
+                    <Input.TextArea
+                      placeholder="请在此提交终审代码云盘或仓库链接~"
+                      value={finalCodeUrl}
+                      onChange={handleFinalInputChange}
+                      style={{ marginBottom: "10px" }}
+                      rows={4}
+                    />
+                    <Button
+                      type="primary"
+                      disabled={!canSubmitFinal}
+                      onClick={handleFinalCodeChange}
+                      style={{ alignSelf: "flex-end" }}
+                    >
+                      提交
+                    </Button>
+                  </SubmissionWindow>
                 </div>
               )}
             </Col>
