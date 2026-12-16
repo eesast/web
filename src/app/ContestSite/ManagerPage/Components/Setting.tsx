@@ -22,7 +22,9 @@ const Setting: React.FC<ContestProps> = (props) => {
   const url = useUrl();
   const Contest_id = url.query.get("contest");
   const [codeDeadline, setCodeDeadline] = useState<Dayjs | null>(null);
-  const [deadlineLoading, setDeadlineLoading] = useState(false);
+  const [finalDeadline, setFinalDeadline] = useState<Dayjs | null>(null);
+  const [codeDeadlineLoading, setCodeDeadlineLoading] = useState(false);
+  const [finalDeadlineLoading, setFinalDeadlineLoading] = useState(false);
 
   const {
     data: contestSwitchData,
@@ -54,44 +56,87 @@ const Setting: React.FC<ContestProps> = (props) => {
   useEffect(() => {
     if (!Contest_id) return;
 
-    setDeadlineLoading(true);
-    axios
-      .post("/competition/get_software_contest_ddl", {
+    setCodeDeadlineLoading(true);
+    setFinalDeadlineLoading(true);
+    Promise.all([
+      axios.post("/competition/get_software_contest_code_ddl", {
         contest_id: Contest_id,
-      })
-      .then((res) => {
-        const deadline = res.data?.data?.deadline;
-        setCodeDeadline(deadline ? dayjs(deadline) : null);
+      }),
+      axios.post("/competition/get_software_contest_final_ddl", {
+        contest_id: Contest_id,
+      }),
+    ])
+      .then(([codeRes, finalRes]) => {
+        const codeDeadlineValue = codeRes.data?.data?.deadline;
+        const finalDeadlineValue = finalRes.data?.data?.deadline;
+        setCodeDeadline(codeDeadlineValue ? dayjs(codeDeadlineValue) : null);
+        setFinalDeadline(finalDeadlineValue ? dayjs(finalDeadlineValue) : null);
       })
       .catch((err) => {
         message.error("获取代码提交截止时间失败");
         console.log(err);
       })
       .finally(() => {
-        setDeadlineLoading(false);
+        setCodeDeadlineLoading(false);
+        setFinalDeadlineLoading(false);
       });
   }, [Contest_id]);
 
-  const handleDeadlineSave = async () => {
+  const handleCodeDeadlineSave = async () => {
     if (!Contest_id || !codeDeadline) {
-      message.warning("请先选择代码提交截止时间");
+      message.warning("请先选择初审代码提交截止时间");
+      return;
+    }
+    if (finalDeadline && !finalDeadline.isAfter(codeDeadline)) {
+      message.warning("初审截止时间必须早于终审截止时间");
       return;
     }
 
-    setDeadlineLoading(true);
+    setCodeDeadlineLoading(true);
     try {
-      await axios.post("/competition/set_software_contest_ddl", {
+      await axios.post("/competition/set_software_contest_code_ddl", {
         contest_id: Contest_id,
         deadline: codeDeadline.toISOString(),
       });
-      message.success("代码提交截止时间已更新");
+      message.success("初审代码提交截止时间已更新");
     } catch (err: any) {
       message.error(
-        "更新代码提交截止时间失败: " +
+        "更新初审代码提交截止时间失败: " +
           (err.response?.data?.error || err.message),
       );
     } finally {
-      setDeadlineLoading(false);
+      setCodeDeadlineLoading(false);
+    }
+  };
+
+  const handleFinalDeadlineSave = async () => {
+    if (!Contest_id || !finalDeadline) {
+      message.warning("请先选择终审代码提交截止时间");
+      return;
+    }
+    if (!codeDeadline) {
+      message.warning("请先保存初审代码提交截止时间");
+      return;
+    }
+    if (!finalDeadline.isAfter(codeDeadline)) {
+      message.warning("终审截止时间必须晚于初审截止时间");
+      return;
+    }
+
+    setFinalDeadlineLoading(true);
+    try {
+      await axios.post("/competition/set_software_contest_final_ddl", {
+        contest_id: Contest_id,
+        deadline: finalDeadline.toISOString(),
+      });
+      message.success("终审代码提交截止时间已更新");
+    } catch (err: any) {
+      message.error(
+        "更新终审代码提交截止时间失败: " +
+          (err.response?.data?.error || err.message),
+      );
+    } finally {
+      setFinalDeadlineLoading(false);
     }
   };
 
@@ -200,18 +245,36 @@ const Setting: React.FC<ContestProps> = (props) => {
           回放功能
         </Checkbox>
         <Space direction="vertical" size="small">
-          <Typography.Text>代码提交截止时间</Typography.Text>
+          <Typography.Text>初审代码提交截止时间</Typography.Text>
           <Space>
             <DatePicker
               showTime
               value={codeDeadline}
               onChange={(value) => setCodeDeadline(value)}
-              disabled={deadlineLoading}
+              disabled={codeDeadlineLoading}
             />
             <Button
               type="primary"
-              loading={deadlineLoading}
-              onClick={handleDeadlineSave}
+              loading={codeDeadlineLoading}
+              onClick={handleCodeDeadlineSave}
+            >
+              保存
+            </Button>
+          </Space>
+        </Space>
+        <Space direction="vertical" size="small">
+          <Typography.Text>终审代码提交截止时间</Typography.Text>
+          <Space>
+            <DatePicker
+              showTime
+              value={finalDeadline}
+              onChange={(value) => setFinalDeadline(value)}
+              disabled={finalDeadlineLoading}
+            />
+            <Button
+              type="primary"
+              loading={finalDeadlineLoading}
+              onClick={handleFinalDeadlineSave}
             >
               保存
             </Button>

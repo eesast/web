@@ -130,9 +130,13 @@ const CodePage: React.FC<ContestProps> = ({ mode, user }) => {
   const [loadingRLCodeSubmissions, setLoadingRLCodeSubmissions] =
     useState(false);
   const [codeDeadline, setCodeDeadline] = useState<string | null>(null);
-  const [deadlineCurrentTime, setDeadlineCurrentTime] = useState<string | null>(
-    null,
-  );
+  const [codeDeadlineCurrentTime, setCodeDeadlineCurrentTime] = useState<
+    string | null
+  >(null);
+  const [finalDeadline, setFinalDeadline] = useState<string | null>(null);
+  const [finalDeadlineCurrentTime, setFinalDeadlineCurrentTime] = useState<
+    string | null
+  >(null);
   /* ---------------- 从数据库获取数据的 Hooks ---------------- */
   //根据队员id查询队伍id
 
@@ -226,17 +230,25 @@ const CodePage: React.FC<ContestProps> = ({ mode, user }) => {
   useEffect(() => {
     if (!Contest_id || !usesSoftwareCodeUpload) {
       setCodeDeadline(null);
-      setDeadlineCurrentTime(null);
+      setCodeDeadlineCurrentTime(null);
+      setFinalDeadline(null);
+      setFinalDeadlineCurrentTime(null);
       return;
     }
 
-    axios
-      .post("/competition/get_software_contest_ddl", {
+    Promise.all([
+      axios.post("/competition/get_software_contest_code_ddl", {
         contest_id: Contest_id,
-      })
-      .then((res) => {
-        setCodeDeadline(res.data?.data?.deadline || null);
-        setDeadlineCurrentTime(res.data?.data?.current_time || null);
+      }),
+      axios.post("/competition/get_software_contest_final_ddl", {
+        contest_id: Contest_id,
+      }),
+    ])
+      .then(([codeRes, finalRes]) => {
+        setCodeDeadline(codeRes.data?.data?.deadline || null);
+        setCodeDeadlineCurrentTime(codeRes.data?.data?.current_time || null);
+        setFinalDeadline(finalRes.data?.data?.deadline || null);
+        setFinalDeadlineCurrentTime(finalRes.data?.data?.current_time || null);
       })
       .catch((err) => {
         console.error("获取代码提交截止时间失败:", err);
@@ -326,13 +338,25 @@ const CodePage: React.FC<ContestProps> = ({ mode, user }) => {
   /* ---------------- 业务逻辑函数 ---------------- */
   const open = contestSwitchData?.contest_by_pk?.code_upload_switch;
   const isBeforeCodeDeadline = codeDeadline
-    ? new Date(deadlineCurrentTime || new Date().toISOString()).getTime() <
+    ? new Date(codeDeadlineCurrentTime || new Date().toISOString()).getTime() <
       new Date(codeDeadline).getTime()
+    : false;
+  const isBeforeFinalDeadline = finalDeadline
+    ? new Date(finalDeadlineCurrentTime || new Date().toISOString()).getTime() <
+      new Date(finalDeadline).getTime()
     : false;
   const formattedCodeDeadline = codeDeadline
     ? new Date(codeDeadline).toLocaleString("zh-CN", { hour12: false })
     : "暂未设置";
+  const formattedFinalDeadline = finalDeadline
+    ? new Date(finalDeadline).toLocaleString("zh-CN", { hour12: false })
+    : "暂未设置";
   const canSubmitCode = open === true && isBeforeCodeDeadline;
+  const canSubmitFinal =
+    open === true &&
+    Boolean(codeDeadline) &&
+    !isBeforeCodeDeadline &&
+    isBeforeFinalDeadline;
   // 编译代码
   const EditableContext = React.createContext<FormInstance<any> | null>(null);
   const EditableRow: React.FC<EditableRowProps> = ({ index, ...props }) => {
@@ -1173,6 +1197,11 @@ const CodePage: React.FC<ContestProps> = ({ mode, user }) => {
                   }}
                 >
                   <Typography.Title level={2}>终审代码提交</Typography.Title>
+                  <Typography.Text
+                    type={isBeforeFinalDeadline ? "secondary" : "danger"}
+                  >
+                    终审代码提交截止时间：{formattedFinalDeadline}
+                  </Typography.Text>
                   {loadingLatestFinalCode ? (
                     <p>加载中...</p>
                   ) : latestFinalSoftwareCode ? (
@@ -1213,7 +1242,7 @@ const CodePage: React.FC<ContestProps> = ({ mode, user }) => {
                   />
                   <Button
                     type="primary"
-                    disabled={!canSubmitCode}
+                    disabled={!canSubmitFinal}
                     onClick={handleFinalCodeChange}
                     style={{ alignSelf: "flex-end" }}
                   >
