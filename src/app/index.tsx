@@ -131,8 +131,10 @@ const SettingsLabel = styled.div`
   opacity: 0.55;
 `;
 
+const modeColors = { light: "#1677ff", dark: "#595959" };
+
 // 日间 / 夜间 的左右滑块
-const ModeSlider = styled.div<{ $dark: boolean }>`
+const ModeSlider = styled.div<{ $mode: "light" | "dark" }>`
   position: relative;
   display: flex;
   padding: 3px;
@@ -147,9 +149,9 @@ const ModeSlider = styled.div<{ $dark: boolean }>`
     left: 3px;
     width: calc(50% - 3px);
     border-radius: 999px;
-    background: #1677ff;
+    background: ${(p) => modeColors[p.$mode]};
     transition: transform 0.25s ease;
-    transform: translateX(${(p) => (p.$dark ? "100%" : "0")});
+    transform: translateX(${(p) => (p.$mode === "dark" ? "100%" : "0")});
   }
 `;
 
@@ -393,7 +395,7 @@ const App: React.FC = () => {
             {isNarrow && (
               <SettingsBlock>
                 <SettingsLabel>设置</SettingsLabel>
-                <ModeSlider $dark={mode === "dark"}>
+                <ModeSlider $mode={mode}>
                   <ModeOption
                     type="button"
                     $active={mode === "light"}
@@ -456,15 +458,14 @@ const App: React.FC = () => {
             right: ${isNarrow ? 88 : 112}px;
           `}
           ref={themeRef}
-          checked={mode === "light"}
-          onChange={() => {
-            const newMode = mode === "dark" ? "light" : "dark";
-            setMode(newMode);
+          style={{ backgroundColor: modeColors[mode] }}
+          checked={mode === "dark"}
+          onChange={(checked) => {
+            changeMode(checked ? "dark" : "light");
             setIsOverridden(true);
-            localStorage.setItem("theme", newMode);
           }}
-          checkedChildren="日"
-          unCheckedChildren="夜"
+          checkedChildren="夜"
+          unCheckedChildren="日"
         />
       </Tooltip>
     );
